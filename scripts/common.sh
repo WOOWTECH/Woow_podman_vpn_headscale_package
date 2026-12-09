@@ -104,6 +104,15 @@ app_refuse_env_secrets() {
 # app_secret_read <name>: print a podman secret's value on stdout. Capture it; never echo it.
 app_secret_read() { podman secret inspect --showsecret --format '{{.SecretData}}' "$1" 2>/dev/null; }
 
+# app_secret_is_set <name>: the secret exists and holds a value someone set. The Cockpit settings
+# page (scripts/settings.py) never deletes a secret: clearing one replaces it with a random
+# placeholder labelled io.woowtech.placeholder=true, which is not a credential and counts as unset.
+# Only the label is read, never the value.
+app_secret_is_set() {
+  podman secret exists "$1" >/dev/null 2>&1 || return 1
+  [[ $(podman secret inspect --format '{{index .Spec.Labels "io.woowtech.placeholder"}}' "$1" 2>/dev/null) != true ]]
+}
+
 # app_guard_containers: a same-named container that Quadlet does not manage would be deleted by
 # `podman run --replace`; refuse, and print the rename command.
 app_guard_containers() {

@@ -83,10 +83,11 @@ fi
 if ((include_secrets)); then
   mkdir -m 700 "$root/secrets"
   for s in "$SECRET_COOKIE" "$SECRET_API_KEY" "$SECRET_ENTRANCE_PASSWORD" "$SECRET_NGROK_TOKEN"; do
-    if podman secret exists "$s"; then
+    # a cleared token is a placeholder: archiving it would restore it as if it were a real token
+    if app_secret_is_set "$s"; then
       (umask 077 && app_secret_read "$s" >"$root/secrets/${s#"$APP"-}") || ql_die "cannot read secret $s"
     else
-      ql_warn "secret $s does not exist; it is not in the archive"
+      ql_warn "secret $s does not exist (or was cleared); it is not in the archive"
     fi
   done
   ql_warn "the archive contains Headplane credentials and the entrance password (--include-secrets): keep it private"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-09 — Cockpit settings page (app settings protocol v2)
+
+- Adopt the shared app settings engine 2.0.1 (`scripts/lib/woow_app_settings.py`, a byte-identical copy of WOOWTECH/Woow_cockpit `app-settings/`, with the `scripts/settings.py` stub) so Cockpit's Tools → Applications → Headscale → Settings shows settings aligned with the HA add-on and the PaaS service. `config/settings.json` declares 12 settings: log level, MagicDNS, MagicDNS domain, DNS servers, node login expiry, IPv4/IPv6 prefixes, ngrok switch/mode/domain/authtoken and, under advanced, the server URL. Their checks mirror `scripts/render-args.sh`; changes that affect enrolled devices need a confirmation.
+- `scripts/install.sh` writes `~/.config/headscale/package-dir` (0600) on every run except `--dry-run`, so Cockpit finds the checkout.
+- A cleared ngrok token is a random podman secret labelled `io.woowtech.placeholder=true` (the page never deletes a secret): install refuses it while ngrok is on, and backup/uninstall no longer archive it as if it were a token.
+- `tests/test-app-settings.py` (run by repo-checks) pins the engine, validates the manifest with it and runs `get`/`apply`/the background run against fake systemd and podman.
+
 ## 2026-11-12 — Headplane DNS records and proxy-auth parity
 
 - Apply the WOOWTECH/headplane `b2780eb` source changes on top of the pinned 0.7.1 ACL SSR build. DNS extra records remain editable with the main Headscale config mounted read-only; proxy-auth admins go directly to Machines instead of the account-link picker.

@@ -88,6 +88,26 @@ ACL 頁 SSR 與 WOOWTECH/headplane b2780eb 的 DNS 記錄、proxy-auth 修補，
 或帶帳密的 `server_url`、會把 server URL 吃掉的 base domain，都會中止安裝且不留下任何變更。
 `tests/dryrun.sh` 在 CI 逐一證明這些拒絕行為。
 
+#### Cockpit 設定頁
+
+Cockpit「工具 → 應用軟體 → Headscale → 設定」可以直接修改常用設定，項目與說明和 Home Assistant
+外掛、PaaS 的 Headscale 設定對齊（三平台設定對齊）：記錄等級、MagicDNS、MagicDNS 網域、DNS 伺服器、裝置登入
+有效期、IPv4／IPv6 網段、ngrok（開關、模式、網域、Authtoken），以及進階的伺服器網址
+（`HEADSCALE_SERVER_URL`）。
+
+- 頁面以本機帳號（不是 root）執行 `scripts/settings.py`；它是共用設定引擎
+  `scripts/lib/woow_app_settings.py`（WOOWTECH/Woow_cockpit `app-settings/` 的逐位元組複本）的薄殼，
+  項目寫在 `config/settings.json`。`scripts/install.sh` 每次執行都會寫入
+  `~/.config/headscale/package-dir`，Cockpit 靠它找到這個 checkout。
+- 儲存時先檢查值（與 `scripts/render-args.sh` 相同的規則），寫入 `headscale.env`（0600），再以
+  `headscale-settings-apply.service` 在背景重新執行 `scripts/install.sh`；改伺服器網址、網段、
+  MagicDNS、ngrok 開關或網域這類會影響已登入裝置的項目，頁面會先要求確認。
+- ngrok Authtoken 存成 Podman secret `headscale-ngrok-authtoken`（與 `scripts/set-ngrok-token.sh`
+  相同），只經 stdin 傳入、頁面不會顯示；儲存後會重新啟動正在執行的 ngrok 通道與 VPN 控制台。
+  清除時不會刪除 secret，而是換成標記 `io.woowtech.placeholder=true` 的隨機佔位值：安裝程式、
+  備份與移除都把它當成「未設定」（ngrok 開著時安裝程式會拒絕，請先關閉 ngrok）。
+- 命令列一樣可用：`python3 -I scripts/settings.py get` 列出目前的值（秘密只顯示有沒有設定）。
+
 ### 加入節點
 
 ```bash

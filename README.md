@@ -98,6 +98,30 @@ address, a port collision, a `server_url` with a path or credentials, or a base 
 swallow the server URL all stop the install with nothing changed. `tests/dryrun.sh` proves each of
 those rejections in CI.
 
+#### Cockpit settings page
+
+Cockpit's Tools → Applications → Headscale → Settings edits the common settings, aligned item by
+item with the Home Assistant add-on and the PaaS service: log level, MagicDNS, the
+MagicDNS domain, DNS servers, node login expiry, the IPv4/IPv6 prefixes, ngrok (switch, mode,
+domain, authtoken) and, under advanced, the server URL (`HEADSCALE_SERVER_URL`).
+
+- The page runs `scripts/settings.py` as the account that owns the stack (never root). It is a stub
+  for the shared settings engine `scripts/lib/woow_app_settings.py` (a byte-identical copy of
+  WOOWTECH/Woow_cockpit `app-settings/`); the settings are declared in `config/settings.json`.
+  `scripts/install.sh` writes `~/.config/headscale/package-dir` on every run so Cockpit finds this
+  checkout.
+- A save checks the values with the same rules as `scripts/render-args.sh`, writes
+  `headscale.env` (0600) and re-runs `scripts/install.sh` in the background as
+  `headscale-settings-apply.service`. Changes that affect enrolled devices (server URL, prefixes,
+  MagicDNS, the ngrok switch or domain) ask for confirmation first.
+- The ngrok authtoken is the Podman secret `headscale-ngrok-authtoken` (as with
+  `scripts/set-ngrok-token.sh`), passed on stdin and never shown; saving it restarts the running
+  ngrok tunnel and control plane. Clearing it does not delete the secret but replaces it with a
+  random placeholder labelled `io.woowtech.placeholder=true`, which install, backup and uninstall
+  treat as unset (with ngrok on, the installer refuses: turn ngrok off first).
+- The command line still works: `python3 -I scripts/settings.py get` prints the current values
+  (secrets only as set or not set).
+
 ### Enrolling a node
 
 ```bash

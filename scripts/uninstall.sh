@@ -50,7 +50,7 @@ if [[ ${QL_DRY_RUN:-0} != 1 ]]; then
   done
   (umask 077 && mkdir -- "$final/secrets") || ql_die "cannot create $final/secrets"
   for s in "$SECRET_COOKIE" "$SECRET_API_KEY" "$SECRET_ENTRANCE_PASSWORD" "$SECRET_NGROK_TOKEN"; do
-    if podman secret exists "$s"; then
+    if app_secret_is_set "$s"; then
       (umask 077 && app_secret_read "$s" >"$final/secrets/${s#"$APP"-}") || ql_warn "cannot read secret $s"
     fi
   done
