@@ -33,3 +33,6 @@ jobs:
 
       - name: The readiness gate survives a host whose healthcheck timers never fire
         run: tests/health-gate.sh
+
+      - name: Cockpit settings page contract (engine 2.0.2 pin, manifest, get/apply/run with fake systemd and podman)
+        run: python3 tests/test-app-settings.py

@@ -110,6 +110,15 @@ ql_lock "$APP"
 
 # ---- 2. per-host settings -------------------------------------------------------------------
 ql_env_ensure "$ENV_EXAMPLE" "$ENV_FILE"
+# The Cockpit settings page finds this checkout through package-dir and runs scripts/settings.py
+# from it (config/settings.json lists the settings it shows). Written on every run, so a moved
+# checkout is picked up; never in --dry-run.
+if ! dry; then
+  if ! { (umask 077 && printf '%s\n' "$REPO" >"$HOME/.config/$APP/package-dir.tmp") \
+    && mv -f "$HOME/.config/$APP/package-dir.tmp" "$HOME/.config/$APP/package-dir"; }; then
+    ql_warn "cannot write $HOME/.config/$APP/package-dir; the Cockpit settings page will not find this checkout"
+  fi
+fi
 if [[ $QL_ENV_CREATED == 1 && $accept == 0 && ${#sets[@]} == 0 ]]; then
   ql_info "review $ENV_FILE (at least HEADSCALE_SERVER_URL: it is the address Tailscale clients"
   ql_info "dial), then run $0 again -- or pass --accept-defaults to keep the example values."
@@ -130,8 +139,10 @@ cp -p "$REPO"/quadlet/*.container "$REPO"/quadlet/*.volume "$REPO"/quadlet/*.net
 if [[ $(ql_env_get HEADSCALE_NGROK_ENABLED false) == true ]]; then
   cp -p "$REPO/quadlet/optional/headscale-ngrok.container" "$WORK/src/"
   if ! dry; then
-    podman secret exists "$SECRET_NGROK_TOKEN" \
-      || ql_die "ngrok is enabled but the Podman secret $SECRET_NGROK_TOKEN is missing"
+    # A placeholder (left when the settings page clears the token) is a random value, not a token.
+    app_secret_is_set "$SECRET_NGROK_TOKEN" \
+      || ql_die "ngrok is enabled but the Podman secret $SECRET_NGROK_TOKEN is missing or cleared;
+store the token with scripts/set-ngrok-token.sh (or the Cockpit settings page), or set HEADSCALE_NGROK_ENABLED=false"
   fi
 fi
 RENDER_ARGS=()
