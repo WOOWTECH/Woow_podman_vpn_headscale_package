@@ -91,30 +91,30 @@
     {
       "key": "ipv4_prefix",
       "label": "IPv4 網段",
-      "description": "VPN 裝置分配 IPv4 位址的網段，必須在 100.64.0.0/10 之內（例如 100.100.0.0/16），只有和你其他 Tailscale 網路的位址重疊時才需要改。儲存後會重新執行安裝程式並重新啟動 VPN 控制台（約一分鐘）。",
+      "description": "VPN 裝置分配 IPv4 位址的網段，必須在 100.64.0.0/10 之內（例如 100.100.0.0/16），只有和你其他 Tailscale 網路的位址重疊時才需要改。只在首次安裝前設定。安裝後此欄唯讀，修改網段會影響裝置位址分配，需另行規劃遷移。",
       "type": "text",
       "maxlength": 18,
       "pattern": "[0-9]{1,3}(\\.[0-9]{1,3}){3}/[0-9]{1,2}",
       "placeholder": "100.64.0.0/10",
       "default": "100.64.0.0/10",
       "required": true,
-      "apply": "install",
+      "apply": "first",
       "env": "HEADSCALE_IPV4_PREFIX",
-      "confirm_change": "改 IPv4 網段只影響之後新加入的裝置：已登入的裝置保留原本的 tailnet 位址，Headscale 不會把它們搬到新網段，兩種位址會並存；用位址寫的 ACL、防火牆規則或書籤要自己調整。建議只在還沒有裝置登入時修改。儲存後 VPN 控制台會重新啟動（約一分鐘）。"
+      "confirm_change": "請確認初次安裝的IPv4 網段。安裝後無法在這裡變更，還原時請沿用原網段。"
     },
     {
       "key": "ipv6_prefix",
       "label": "IPv6 網段",
-      "description": "VPN 裝置分配 IPv6 位址的網段，必須在 fd7a:115c:a1e0::/48 之內，通常維持預設即可。儲存後會重新執行安裝程式並重新啟動 VPN 控制台（約一分鐘）。",
+      "description": "VPN 裝置分配 IPv6 位址的網段，必須在 fd7a:115c:a1e0::/48 之內，通常維持預設即可。只在首次安裝前設定。安裝後此欄唯讀，修改網段會影響裝置位址分配，需另行規劃遷移。",
       "type": "text",
       "maxlength": 43,
       "pattern": "[0-9a-fA-F:]+/[0-9]{1,3}",
       "placeholder": "fd7a:115c:a1e0::/48",
       "default": "fd7a:115c:a1e0::/48",
       "required": true,
-      "apply": "install",
+      "apply": "first",
       "env": "HEADSCALE_IPV6_PREFIX",
-      "confirm_change": "改 IPv6 網段只影響之後新加入的裝置：已登入的裝置保留原本的 tailnet 位址，Headscale 不會把它們搬到新網段，兩種位址會並存；用位址寫的 ACL、防火牆規則或書籤要自己調整。建議只在還沒有裝置登入時修改。儲存後 VPN 控制台會重新啟動（約一分鐘）。"
+      "confirm_change": "請確認初次安裝的IPv6 網段。安裝後無法在這裡變更，還原時請沿用原網段。"
     },
     {
       "key": "ngrok_enabled",

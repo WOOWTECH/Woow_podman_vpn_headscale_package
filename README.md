@@ -105,6 +105,9 @@ item with the Home Assistant add-on and the PaaS service: log level, MagicDNS, t
 MagicDNS domain, DNS servers, node login expiry, the IPv4/IPv6 prefixes, ngrok (switch, mode,
 domain, authtoken) and, under advanced, the server URL (`HEADSCALE_SERVER_URL`).
 
+- Set IPv4 and IPv6 prefixes before the first install. After installation the settings page
+  shows both prefixes as read-only. Enrolled devices keep their addresses. Plan an address
+  and routing migration separately if the prefixes need to change.
 - The page runs `scripts/settings.py` as the account that owns the stack (never root). It is a stub
   for the shared settings engine `scripts/lib/woow_app_settings.py` (a byte-identical copy of
   WOOWTECH/Woow_cockpit `app-settings/`); the settings are declared in `config/settings.json`.
@@ -112,7 +115,7 @@ domain, authtoken) and, under advanced, the server URL (`HEADSCALE_SERVER_URL`).
   checkout.
 - A save checks the values with the same rules as `scripts/render-args.sh`, writes
   `headscale.env` (0600) and re-runs `scripts/install.sh` in the background as
-  `headscale-settings-apply.service`. Changes that affect enrolled devices (server URL, prefixes,
+  `headscale-settings-apply.service`. Changes that affect enrolled devices (server URL,
   MagicDNS, the ngrok switch or domain) ask for confirmation first.
 - The ngrok authtoken is the Podman secret `headscale-ngrok-authtoken` (as with
   `scripts/set-ngrok-token.sh`), passed on stdin and never shown; saving it restarts the running

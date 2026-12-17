@@ -99,8 +99,10 @@ Cockpit「工具 → 應用軟體 → Headscale → 設定」可以直接修改�
   `scripts/lib/woow_app_settings.py`（WOOWTECH/Woow_cockpit `app-settings/` 的逐位元組複本）的薄殼，
   項目寫在 `config/settings.json`。`scripts/install.sh` 每次執行都會寫入
   `~/.config/headscale/package-dir`，Cockpit 靠它找到這個 checkout。
+- IPv4、IPv6 網段只能在首次安裝前設定。安裝後設定頁依然顯示目前網段，但不允許變更。
+  已加入的裝置會保留位址。若要改網段，先另行規劃位址與路由遷移。
 - 儲存時先檢查值（與 `scripts/render-args.sh` 相同的規則），寫入 `headscale.env`（0600），再以
-  `headscale-settings-apply.service` 在背景重新執行 `scripts/install.sh`；改伺服器網址、網段、
+  `headscale-settings-apply.service` 在背景重新執行 `scripts/install.sh`；改伺服器網址、
   MagicDNS、ngrok 開關或網域這類會影響已登入裝置的項目，頁面會先要求確認。
 - ngrok Authtoken 存成 Podman secret `headscale-ngrok-authtoken`（與 `scripts/set-ngrok-token.sh`
   相同），只經 stdin 傳入、頁面不會顯示；儲存後會重新啟動正在執行的 ngrok 通道與 VPN 控制台。
