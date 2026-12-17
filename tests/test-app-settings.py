@@ -494,9 +494,29 @@ class HeadscaleRules(unittest.TestCase):
         self.assertEqual(box.env_text('.config/headscale/headscale.env'), before)
         self.assertEqual(box.calls('systemd-run'), [])
 
+    def test_prefixes_are_editable_only_before_install(self):
+        prefixes = {'ipv4_prefix': '100.100.0.0/16', 'ipv6_prefix': 'fd7a:115c:a1e0:1234::/64'}
+        for installed in (False, True):
+            box = Sandbox(self, installed=installed)
+            rc, answer, out = box.settings('get')
+            self.assertEqual(rc, 0, out)
+            fields = {f['key']: f for f in answer['fields']}
+            for key in prefixes:
+                self.assertEqual(fields[key]['readonly'], installed, key)
+                self.assertEqual(fields[key]['apply'], 'first', key)
+        rel = '.config/headscale/headscale.env'
+        before = box.env_text(rel)
+        for key, value in prefixes.items():
+            for confirm in ([], [key]):
+                rc, answer, out = box.settings('apply', stdin=apply_request(
+                    {'log_level': 'debug', key: value}, confirm))
+                self.assertEqual((rc, answer['code'], answer.get('field')), (1, 'first-only', key), out)
+                self.assertEqual(box.env_text(rel), before)
+                self.assertEqual(box.calls('systemd-run'), [])
+
     def test_login_address_changes_need_confirmation(self):
         box = Sandbox(self)
-        for key, value in (('server_url', 'https://hs.example.com'), ('ipv4_prefix', '100.100.0.0/16'),
+        for key, value in (('server_url', 'https://hs.example.com'),
                            ('ngrok_enabled', True), ('ngrok_domain', 'hs.example.ngrok.app'),
                            ('magic_dns_base_domain', 'corp.internal')):
             rc, answer, out = box.settings('apply', stdin=apply_request({key: value}))
