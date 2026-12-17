@@ -100,7 +100,7 @@
       "required": true,
       "apply": "first",
       "env": "HEADSCALE_IPV4_PREFIX",
-      "confirm_change": "改 IPv4 網段只影響之後新加入的裝置：已登入的裝置保留原本的 tailnet 位址，Headscale 不會把它們搬到新網段，兩種位址會並存；用位址寫的 ACL、防火牆規則或書籤要自己調整。建議只在還沒有裝置登入時修改。儲存後 VPN 控制台會重新啟動（約一分鐘）。"
+      "confirm_change": "請確認初次安裝的IPv4 網段。安裝後無法在這裡變更，還原時請沿用原網段。"
     },
     {
       "key": "ipv6_prefix",
@@ -114,7 +114,7 @@
       "required": true,
       "apply": "first",
       "env": "HEADSCALE_IPV6_PREFIX",
-      "confirm_change": "改 IPv6 網段只影響之後新加入的裝置：已登入的裝置保留原本的 tailnet 位址，Headscale 不會把它們搬到新網段，兩種位址會並存；用位址寫的 ACL、防火牆規則或書籤要自己調整。建議只在還沒有裝置登入時修改。儲存後 VPN 控制台會重新啟動（約一分鐘）。"
+      "confirm_change": "請確認初次安裝的IPv6 網段。安裝後無法在這裡變更，還原時請沿用原網段。"
     },
     {
       "key": "ngrok_enabled",

@@ -4,7 +4,7 @@
 The Cockpit page (Tools > Applications > <app> > Settings) runs scripts/settings.py, a stub that only runs the shared
 engine vendored at scripts/lib/woow_app_settings.py, against config/settings.json. This test:
 
-  pins     the engine to the pinned 2.0.4 candidate SHA-256 and the stub to the canonical one (Woow_cockpit app-settings/)
+  pins     the engine to the pinned 2.0.6 candidate SHA-256 and the stub to the canonical one (Woow_cockpit app-settings/)
   checks   config/settings.json with the engine's own validation
   runs     the real commands in a throwaway HOME with fake systemctl, systemd-run and podman on PATH:
              get     a fresh HOME holding only the example env file(s): ok, schema 2, every field, no problem
@@ -32,10 +32,10 @@ REPO = Path(__file__).resolve().parent.parent
 ENGINE = REPO / 'scripts/lib/woow_app_settings.py'
 STUB = REPO / 'scripts/settings.py'
 MANIFEST = REPO / 'config/settings.json'
-# Woow_cockpit app-settings/VERSIONS: "2.0.4  <sha256>". Upgrading the engine = copy both files again and update
+# Woow_cockpit app-settings/VERSIONS: "2.0.6  <sha256>". Upgrading the engine = copy both files again and update
 # these two lines together.
-ENGINE_VERSION = '2.0.4'
-ENGINE_SHA256 = '496c0dfbe182d2e13b663d3f78d11ef37b161eb131ac05338e9551f75a1d16b5'
+ENGINE_VERSION = '2.0.6'
+ENGINE_SHA256 = '058e3b7752a4f06844738e8db5519045753641efdcceb79187bba897d8ae81ed'
 STUB_SHA256 = '5c7bd0a37490c10aa7caccb4b031130f44470ad69c2fc964aa977aef7e020ee7'
 
 # ---- this package -------------------------------------------------------------------------------------------------
@@ -513,6 +513,34 @@ class HeadscaleRules(unittest.TestCase):
                 self.assertEqual((rc, answer['code'], answer.get('field')), (1, 'first-only', key), out)
                 self.assertEqual(box.env_text(rel), before)
                 self.assertEqual(box.calls('systemd-run'), [])
+
+    def test_damaged_install_does_not_reopen_prefixes(self):
+        prefixes = {'ipv4_prefix': '100.100.0.0/16', 'ipv6_prefix': 'fd7a:115c:a1e0:1234::/64'}
+        rel = '.config/headscale/headscale.env'
+        for case in ('empty', 'link', 'directory', 'pointer'):
+            with self.subTest(case=case):
+                box = Sandbox(self, installed=False)
+                marker = box.home / '.local/state/woow-quadlet/headscale/manifest'
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                if case == 'empty':
+                    marker.touch()
+                elif case == 'link':
+                    marker.symlink_to('missing')
+                elif case == 'directory':
+                    marker.mkdir()
+                else:
+                    (box.home / '.config/headscale/package-dir').write_text('/old/package\n', encoding='utf-8')
+                before = box.env_text(rel)
+                rc, answer, out = box.settings('get')
+                self.assertEqual(rc, 0, out)
+                fields = {f['key']: f for f in answer['fields']}
+                for key, value in prefixes.items():
+                    self.assertTrue(fields[key]['readonly'], key)
+                    rc, answer, out = box.settings('apply', stdin=apply_request(
+                        {'log_level': 'debug', key: value}, [key]))
+                    self.assertEqual((rc, answer['code'], answer.get('field')), (1, 'first-only', key), out)
+                    self.assertEqual(box.env_text(rel), before)
+                    self.assertEqual(box.calls('systemd-run'), [])
 
     def test_login_address_changes_need_confirmation(self):
         box = Sandbox(self)
