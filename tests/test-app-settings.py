@@ -4,7 +4,7 @@
 The Cockpit page (Tools > Applications > <app> > Settings) runs scripts/settings.py, a stub that only runs the shared
 engine vendored at scripts/lib/woow_app_settings.py, against config/settings.json. This test:
 
-  pins     the engine to the pinned 2.0.6 candidate SHA-256 and the stub to the canonical one (Woow_cockpit app-settings/)
+  pins     the engine to the pinned 2.0.7 candidate SHA-256 and the stub to the canonical one (Woow_cockpit app-settings/)
   checks   config/settings.json with the engine's own validation
   runs     the real commands in a throwaway HOME with fake systemctl, systemd-run and podman on PATH:
              get     a fresh HOME holding only the example env file(s): ok, schema 2, every field, no problem
@@ -32,10 +32,10 @@ REPO = Path(__file__).resolve().parent.parent
 ENGINE = REPO / 'scripts/lib/woow_app_settings.py'
 STUB = REPO / 'scripts/settings.py'
 MANIFEST = REPO / 'config/settings.json'
-# Woow_cockpit app-settings/VERSIONS: "2.0.6  <sha256>". Upgrading the engine = copy both files again and update
+# Woow_cockpit app-settings/VERSIONS: "2.0.7  <sha256>". Upgrading the engine = copy both files again and update
 # these two lines together.
-ENGINE_VERSION = '2.0.6'
-ENGINE_SHA256 = '058e3b7752a4f06844738e8db5519045753641efdcceb79187bba897d8ae81ed'
+ENGINE_VERSION = '2.0.7'
+ENGINE_SHA256 = 'df31a3bc955a40f305a5c323d9d5bb94cfd4d73641ae2f12ff4aeaa935d3b530'
 STUB_SHA256 = '5c7bd0a37490c10aa7caccb4b031130f44470ad69c2fc964aa977aef7e020ee7'
 
 # ---- this package -------------------------------------------------------------------------------------------------
@@ -105,6 +105,11 @@ if tool == 'podman' and argv[:2] == ['secret', 'create']:
             i += 1
         else:
             break
+    # podman 4.9.3 (Ubuntu 24.04): --replace of a missing secret and a plain create of an existing one both fail
+    if ('--replace' in argv) != (rest[i] in state['secrets']):
+        print('Error: deleting secret : : no secret data with ID' if '--replace' in argv
+              else f'Error: {{rest[i]}}: secret name in use', file=sys.stderr)
+        sys.exit(125)
     state['secrets'][rest[i]] = labels
     with open(os.environ['SHIM_STATE'], 'w', encoding='utf-8') as handle:
         json.dump(state, handle)
@@ -368,6 +373,8 @@ class Commands(unittest.TestCase):
         creates = [c for c in box.calls('podman') if c['argv'][:2] == ['secret', 'create']]
         self.assertEqual(len(creates), 1, creates)
         self.assertEqual(creates[0]['argv'][-2:], [name, '-'])
+        # a fresh install has no ngrok secret: podman 4.9 refuses --replace for it (stg 2026-12-24, H-3)
+        self.assertNotIn('--replace', creates[0]['argv'])
         self.assertIn(f'io.woowtech.app={APP}', creates[0]['argv'])
         self.assertEqual(creates[0]['stdin_len'], len(FAKE_SECRET))
         self.assertNotIn(FAKE_SECRET, out)
@@ -380,6 +387,8 @@ class Commands(unittest.TestCase):
             self.assertEqual(code, 0, out)
             code, answer, out = box.settings('get')
             self.assertEqual(answer['values'][key], {'set': False}, out)
+            creates = [c for c in box.calls('podman') if c['argv'][:2] == ['secret', 'create']]
+            self.assertIn('--replace', creates[-1]['argv'])  # the secret exists now: replaced in place
 
     @unittest.skipIf(INSTALL_CASE is None, 'no install field')
     def test_the_background_run_executes_the_installer(self):
