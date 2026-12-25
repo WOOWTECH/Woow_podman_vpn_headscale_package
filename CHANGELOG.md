@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 — Settings engine 2.0.7: ngrok token on a fresh install, failed runs roll back
+
+- Settings engine 2.0.7 (byte-identical to Woow_cockpit `app-settings/`, SHA-256 pinned by the tests). The page could not store the ngrok Authtoken on a host where the secret did not exist yet: the engine always ran `podman secret create --replace`, which podman 4.9.3 (Ubuntu 24.04) refuses for a missing secret ("no secret data with ID", exit 125), so turning ngrok on then stopped at `install.sh`'s missing-secret check. The engine now inspects first and passes `--replace` only for an existing secret, like quadlet-lib.
+- When the background run of a settings change fails (installer exit code, or a unit that does not come back after its try-restart), the engine puts the changed env keys back to their earlier values and runs the installer, or restarts the units (starting again the ones the failed restart left stopped), again with them. The page says so; a password field changed in the same save keeps its new value (the engine never reads secret values) and is named in the message. 重新套用 is not offered for a run that was rolled back.
+- `tests/test-app-settings.py`: the fake podman answers like podman 4.9.3, and the secret test checks that the first create has no `--replace` and the clear (placeholder) replaces in place.
+
 ## 2026-12-09 — Cockpit settings page (app settings protocol v2)
 
 - Adopt the shared app settings engine 2.0.1 (`scripts/lib/woow_app_settings.py`, a byte-identical copy of WOOWTECH/Woow_cockpit `app-settings/`, with the `scripts/settings.py` stub) so Cockpit's Tools → Applications → Headscale → Settings shows settings aligned with the HA add-on and the PaaS service. `config/settings.json` declares 12 settings: log level, MagicDNS, MagicDNS domain, DNS servers, node login expiry, IPv4/IPv6 prefixes, ngrok switch/mode/domain/authtoken and, under advanced, the server URL. Their checks mirror `scripts/render-args.sh`; changes that affect enrolled devices need a confirmation.
