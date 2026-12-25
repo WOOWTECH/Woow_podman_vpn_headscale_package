@@ -69,7 +69,8 @@ refuses that: its own URL would resolve through MagicDNS. Pick an unrelated base
 
   ql_assert_match HEADSCALE_IPV4_PREFIX "$(ql_env_get HEADSCALE_IPV4_PREFIX)" '[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}'
   ql_assert_match HEADSCALE_IPV6_PREFIX "$(ql_env_get HEADSCALE_IPV6_PREFIX)" '[0-9a-fA-F:]+/[0-9]{1,3}'
-  ql_assert_match HEADSCALE_LOG_LEVEL "$(ql_env_get HEADSCALE_LOG_LEVEL)" 'trace|debug|info|warn|error'
+  # trace is refused here: scripts/install.sh has already saved a stored trace as debug (hs_log_level).
+  ql_assert_match HEADSCALE_LOG_LEVEL "$(ql_env_get HEADSCALE_LOG_LEVEL)" 'debug|info|warn|error'
   ql_assert_match HEADSCALE_MAGIC_DNS "$(ql_env_get HEADSCALE_MAGIC_DNS true)" 'true|false'
   ql_assert_match HEADSCALE_DNS_NAMESERVERS "$(ql_env_get HEADSCALE_DNS_NAMESERVERS cloudflare)" 'cloudflare|google|quad9'
   ql_assert_match HEADSCALE_NODE_EXPIRY "$(ql_env_get HEADSCALE_NODE_EXPIRY 0)" '0|[1-9][0-9]{0,4}[hd]'

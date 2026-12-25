@@ -103,6 +103,9 @@ reject "a server_url with a path" HEADSCALE_SERVER_URL 'http://vpn.example.com/h
 reject "a server_url with credentials" HEADSCALE_SERVER_URL 'http://user:pw@vpn.example.com'
 reject "a server_url that is not http(s)" HEADSCALE_SERVER_URL 'vpn.example.com:8080'
 reject "a log level headscale does not have" HEADSCALE_LOG_LEVEL 'verbose'
+# trace writes the pre-auth key a device logs in with into the log: install.sh saves a stored trace as
+# debug before it renders, so a trace that still reaches the render is refused.
+reject "trace (headscale writes pre-auth keys into its log)" HEADSCALE_LOG_LEVEL 'trace'
 reject "a non-boolean cookie_secure" HEADPLANE_COOKIE_SECURE 'yes'
 reject "an IPv4 prefix that is not a CIDR" HEADSCALE_IPV4_PREFIX '100.64.0.0'
 reject "a headplane port that collides with headscale" WOOW_HEADPLANE_PORT '28080'
@@ -113,3 +116,22 @@ reject_env "ngrok with a different server URL" "$ngrok_env" HEADSCALE_SERVER_URL
 # because its own URL would resolve through the tailnet.
 reject_env "a base domain that swallows the server_url host" "$REPO/tests/fixtures/proxy.env" \
   HEADSCALE_BASE_DOMAIN 'example.com'
+
+# ---- log level of an older package ---------------------------------------------------------------
+# hs_log_level: what scripts/install.sh keeps for a stored level (trace -> debug, the rest unchanged).
+log_map=$(bash -c '. "$1/scripts/headscale-helpers.sh"; for v in trace debug info warn error verbose ""; do
+  printf "%s=%s\n" "$v" "$(hs_log_level "$v")"; done' map "$REPO")
+check "a stored trace is kept as debug, every other level unchanged" \
+  test "$log_map" = "$(printf '%s\n' trace=debug debug=debug info=info warn=warn error=error verbose=verbose =)"
+# The configuration takes the level from QL_ENV (what install.sh saves), not from the file: a --dry-run
+# with a stored trace renders debug.
+trace_env=$WORK/trace.env
+sed 's|^HEADSCALE_LOG_LEVEL=.*|HEADSCALE_LOG_LEVEL=trace|' "$REPO/config/headscale.env.example" >"$trace_env"
+if (. "$REPO/scripts/common.sh"; . "$REPO/scripts/headscale-helpers.sh"; ql_env_load "$trace_env"
+  QL_ENV[HEADSCALE_LOG_LEVEL]=$(hs_log_level "$(ql_env_get HEADSCALE_LOG_LEVEL)")
+  hs_render_configs "$trace_env" "$WORK/trace") >/dev/null 2>&1; then
+  check "a stored trace renders level: debug" grep -qx '  level: debug' "$WORK/trace/config/headscale/config.yaml"
+else
+  echo "FAIL a stored trace renders"
+  failures=$((failures + 1))
+fi

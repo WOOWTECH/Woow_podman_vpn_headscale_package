@@ -6,6 +6,14 @@
 # unix socket in the headscale-run volume, so this is the real server, not a second process.
 hs_cli() { podman exec headscale headscale "$@"; }
 
+# hs_log_level <stored value>: the log level an env file keeps. At trace headscale writes the
+# pre-auth key a device logs in with into its log (hscontrol/auth.go), so trace is no longer
+# offered, like PaaS and the HA add-on: a stored trace (an older package or settings page) runs
+# as debug. Anything else is printed unchanged, and render_args refuses a level headscale lacks.
+hs_log_level() {
+  if [[ $1 == trace ]]; then printf 'debug'; else printf '%s' "$1"; fi
+}
+
 # hs_render_configs <envfile> <out_dir>: render config/templates/** into <out_dir>/config/**,
 # which ql_install_files then routes to ~/.config/headscale/. Both container configuration
 # files are rendered here, from the same env file and the same whitelist as the units.
@@ -18,7 +26,10 @@ hs_render_configs() {
     quad9) dns='"9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"' ;;
     *) ql_die "invalid HEADSCALE_DNS_NAMESERVERS" ;;
   esac
+  # The log level comes from QL_ENV, not the file, so a --dry-run renders the level that
+  # scripts/install.sh would save (hs_log_level) rather than a stored trace.
   local -a override=(
+    "HEADSCALE_LOG_LEVEL=$(ql_env_get HEADSCALE_LOG_LEVEL)"
     "HEADSCALE_MAGIC_DNS=$(ql_env_get HEADSCALE_MAGIC_DNS true)"
     "HEADSCALE_DNS_NAMESERVERS_YAML=$dns"
     "HEADSCALE_NODE_EXPIRY=$(ql_env_get HEADSCALE_NODE_EXPIRY 0)"

@@ -19,10 +19,9 @@
     {
       "key": "log_level",
       "label": "記錄等級",
-      "description": "Headscale 的記錄詳細程度；排查問題時可暫時改成 debug（trace 最詳細，平常不建議）。儲存後會重新執行安裝程式並重新啟動 VPN 控制台（約一分鐘）。",
+      "description": "Headscale 的記錄詳細程度；排查問題時可暫時改成 debug。不提供 trace：trace 會把裝置登入用的預先授權金鑰（pre-auth key）原文寫進日誌。先前選了 trace 的主機，更新套件後會改成 debug。儲存後會重新執行安裝程式並重新啟動 VPN 控制台（約一分鐘）。",
       "type": "select",
       "options": [
-        {"value": "trace", "label": "trace（最詳細）"},
         {"value": "debug", "label": "debug（除錯）"},
         {"value": "info", "label": "info（一般資訊）"},
         {"value": "warn", "label": "warn（警告）"},
