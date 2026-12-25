@@ -495,13 +495,30 @@ class HeadscaleRules(unittest.TestCase):
                  ('ipv4_prefix', '100.64.0.0', 'pattern'),
                  ('ngrok_domain', 'https://x.ngrok.app', 'pattern'),
                  ('node_expiry', '30d', 'not-an-option'),
-                 ('log_level', 'verbose', 'not-an-option')]
+                 ('log_level', 'verbose', 'not-an-option'),
+                 ('log_level', 'trace', 'not-an-option')]
         for key, value, code in cases:
             confirm = [key] if 'confirm_change' in self.manifest()[key] else []
             rc, answer, out = box.settings('apply', stdin=apply_request({key: value}, confirm))
             self.assertEqual((rc, answer['code'], answer.get('field')), (1, code, key), out)
         self.assertEqual(box.env_text('.config/headscale/headscale.env'), before)
         self.assertEqual(box.calls('systemd-run'), [])
+
+    def test_trace_is_not_offered_and_a_stored_trace_is_shown_as_a_problem(self):
+        # At trace headscale writes the pre-auth key a device logs in with into its log: the page offers what PaaS
+        # does, and a trace stored by an older package reads as a problem until scripts/install.sh saves debug.
+        self.assertEqual([o['value'] for o in self.manifest()['log_level']['options']],
+                         ['debug', 'info', 'warn', 'error'])
+        box = Sandbox(self)
+        rel = '.config/headscale/headscale.env'
+        stored = ''.join(('HEADSCALE_LOG_LEVEL=trace' if line.startswith('HEADSCALE_LOG_LEVEL=') else line) + '\n'
+                         for line in box.env_text(rel).splitlines())
+        (box.home / rel).write_text(stored, encoding='utf-8')
+        rc, answer, out = box.settings('get')
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(answer['values']['log_level'], 'trace')
+        self.assertEqual(answer.get('problems', {}).get('log_level'), 'not-an-option', out)
+        self.assertEqual(box.env_text(rel), stored, 'get rewrote the env file')
 
     def test_prefixes_are_editable_only_before_install(self):
         prefixes = {'ipv4_prefix': '100.100.0.0/16', 'ipv6_prefix': 'fd7a:115c:a1e0:1234::/64'}

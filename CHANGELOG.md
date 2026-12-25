@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 — Log level: trace is no longer offered
+
+- At `trace`, headscale 0.29.4 writes the pre-auth key a device logs in with into its log in clear text (`hscontrol/auth.go`), so the journal and the container log would hold a credential after an ordinary login. Like the PaaS service (and the HA add-on in the same round), the settings page and `scripts/install.sh` now offer `debug`, `info`, `warn` and `error` only.
+- A host that stored `trace` (`HEADSCALE_LOG_LEVEL` in `~/.config/headscale/headscale.env`) keeps running: the next `scripts/install.sh` (also run by `scripts/upgrade.sh` and by every settings page apply) saves `debug` in its place, renders `level: debug` and logs one warning line. Until then the settings page shows the stored `trace` as not one of the options. `--set HEADSCALE_LOG_LEVEL=trace` is refused before anything is written, and `scripts/render-args.sh` refuses a `trace` that still reaches the render.
+- Tests: `tests/test-app-settings.py` (the page refuses `trace`, a stored `trace` reads as a problem and `get` leaves the file alone) and `tests/dryrun.local.sh` (the `trace` -> `debug` mapping, the render of a stored `trace`, the render refusal).
+
 ## 2026-12-25 — Settings engine 2.0.7: ngrok token on a fresh install, failed runs roll back
 
 - Settings engine 2.0.7 (byte-identical to Woow_cockpit `app-settings/`, SHA-256 pinned by the tests). The page could not store the ngrok Authtoken on a host where the secret did not exist yet: the engine always ran `podman secret create --replace`, which podman 4.9.3 (Ubuntu 24.04) refuses for a missing secret ("no secret data with ID", exit 125), so turning ngrok on then stopped at `install.sh`'s missing-secret check. The engine now inspects first and passes `--replace` only for an existing secret, like quadlet-lib.

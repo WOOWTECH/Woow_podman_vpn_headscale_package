@@ -87,7 +87,7 @@ renders it into the unit files and into both containers' configuration at instal
 | `HEADSCALE_SERVER_URL` | **the URL clients dial.** The reverse proxy or port-forward in front of this host, not this container's port |
 | `HEADSCALE_BASE_DOMAIN` | MagicDNS suffix. It must not be, or contain, the `HEADSCALE_SERVER_URL` host — headscale refuses to start |
 | `HEADSCALE_IPV4_PREFIX` / `_IPV6_PREFIX` | the address pools handed to nodes |
-| `HEADSCALE_LOG_LEVEL` | `trace`…`error` |
+| `HEADSCALE_LOG_LEVEL` | `debug`, `info`, `warn` or `error`. `trace` is not offered (headscale then writes the pre-auth key a device logs in with into its log); the installer saves a stored `trace` as `debug`, with a warning |
 | `HEADSCALE_CREATE_DEFAULT_USER` | create the headscale user `default` on the first install |
 | `HEADPLANE_COOKIE_SECURE` | `true` only when something in front of Headplane terminates TLS |
 | `HEADSCALE_MAGIC_DNS`, `HEADSCALE_DNS_NAMESERVERS`, `HEADSCALE_NODE_EXPIRY`, `HEADSCALE_POLICY_MODE` | PaaS-aligned DNS, node expiration and editable database policy |

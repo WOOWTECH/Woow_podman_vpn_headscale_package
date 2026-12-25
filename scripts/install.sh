@@ -124,10 +124,23 @@ if [[ $QL_ENV_CREATED == 1 && $accept == 0 && ${#sets[@]} == 0 ]]; then
   ql_info "dial), then run $0 again -- or pass --accept-defaults to keep the example values."
   exit 0
 fi
+for kv in "${sets[@]}"; do
+  if [[ $kv == HEADSCALE_LOG_LEVEL=* && $(hs_log_level "${kv#*=}") != "${kv#*=}" ]]; then
+    ql_die "--set $kv: not offered (at trace headscale writes the pre-auth keys devices log in with into its log); use debug"
+  fi
+done
 ((${#sets[@]} == 0)) || app_apply_sets "${sets[@]}"
 app_env_load
 app_env_overlay "${sets[@]}"
 app_refuse_env_secrets
+# Log level: an env file of an older package (or settings page) may hold trace, at which headscale
+# writes pre-auth keys into its log. It runs as debug from now on, and the env file says so.
+stored_level=$(ql_env_get HEADSCALE_LOG_LEVEL '')
+if [[ $(hs_log_level "$stored_level") != "$stored_level" ]]; then
+  ql_warn "HEADSCALE_LOG_LEVEL=$stored_level is no longer offered (at trace headscale writes the pre-auth keys devices log in with into its log); saving $(hs_log_level "$stored_level") instead"
+  [[ $RENDER_ENV != "$ENV_FILE" ]] || ql_env_set "$ENV_FILE" HEADSCALE_LOG_LEVEL "$(hs_log_level "$stored_level")"
+  QL_ENV[HEADSCALE_LOG_LEVEL]=$(hs_log_level "$stored_level")
+fi
 
 # ---- 3. guards ----------------------------------------------------------------------------------
 app_guard_legacy_units
