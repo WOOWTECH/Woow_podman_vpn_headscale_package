@@ -85,7 +85,7 @@ renders it into the unit files and into both containers' configuration at instal
 | `WOOW_HEADSCALE_METRICS_BIND` / `_PORT` | the Prometheus endpoint |
 | `WOOW_HEADPLANE_BIND` / `_PORT` | the password-protected admin entrance |
 | `HEADSCALE_SERVER_URL` | **the URL clients dial.** The reverse proxy or port-forward in front of this host, not this container's port |
-| `HEADSCALE_BASE_DOMAIN` | MagicDNS suffix. It must not be, or contain, the `HEADSCALE_SERVER_URL` host — headscale refuses to start |
+| `HEADSCALE_BASE_DOMAIN` | MagicDNS suffix. It must not be, or contain, the `HEADSCALE_SERVER_URL` host — headscale refuses to start. Format (same as HA and the PaaS): letters, digits, `-` and `.`; at least two labels of 1–63 characters; at most 253 characters; the last label is not all digits. The settings page refuses other values; an installed value that only the newer rule refuses gives a warning and is kept |
 | `HEADSCALE_IPV4_PREFIX` / `_IPV6_PREFIX` | the address pools handed to nodes |
 | `HEADSCALE_LOG_LEVEL` | `debug`, `info`, `warn` or `error`. `trace` is not offered (headscale then writes the pre-auth key a device logs in with into its log); the installer saves a stored `trace` as `debug`, with a warning |
 | `HEADSCALE_CREATE_DEFAULT_USER` | create the headscale user `default` on the first install |

@@ -76,7 +76,7 @@ ACL 頁 SSR 與 WOOWTECH/headplane b2780eb 的 DNS 記錄、proxy-auth 修補，
 | `WOOW_HEADSCALE_METRICS_BIND` / `_PORT` | Prometheus 端點 |
 | `WOOW_HEADPLANE_BIND` / `_PORT` | 有密碼保護的管理入口 |
 | `HEADSCALE_SERVER_URL` | **客戶端實際連線的 URL。** 是這台主機前面的反向代理或 port-forward，不是容器的埠 |
-| `HEADSCALE_BASE_DOMAIN` | MagicDNS 後綴。不可等於或包含 `HEADSCALE_SERVER_URL` 的主機名，否則 headscale 拒絕啟動 |
+| `HEADSCALE_BASE_DOMAIN` | MagicDNS 後綴。不可等於或包含 `HEADSCALE_SERVER_URL` 的主機名，否則 headscale 拒絕啟動。格式（與 HA、PaaS 相同）：英文字母、數字、`-`、`.`，至少兩段、每段 1–63 字、總長最多 253、最後一段不能全是數字。設定頁存檔時拒收其他值；已安裝的值若只有新規則不收，只會警告、照舊使用 |
 | `HEADSCALE_IPV4_PREFIX` / `_IPV6_PREFIX` | 配發給節點的位址池 |
 | `HEADSCALE_LOG_LEVEL` | `debug`、`info`、`warn` 或 `error`。不提供 `trace`（trace 會把裝置登入用的 pre-auth key 原文寫進日誌）；存著 `trace` 的主機，安裝程式會改成 `debug` 並留一行警告 |
 | `HEADSCALE_CREATE_DEFAULT_USER` | 首次安裝時建立 headscale 使用者 `default` |
