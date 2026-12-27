@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-27 — Settings engine 2.0.8: units are watched after a restart
+
+- Settings engine 2.0.8 (byte-identical to Woow_cockpit `app-settings/`, SHA-256 pinned by the tests): after a settings
+  change's `try-restart` reports success, the units are watched for 15 seconds; a unit that stops, fails or is
+  restarted again and again by systemd in that time (new settings that make the app exit right after it starts)
+  now counts as a failed run and is rolled back (2.0.7 could not see it). A run that restarts units therefore takes
+  about 15 seconds longer. The settings page no longer lists units this host does not have, or oneshot jobs a
+  timer runs, as "waiting for a restart". Requires a Cockpit that binds replays for engine 2.0.8
+  (`BOUND_REPLAY_ENGINES`): update Cockpit first.
+
 ## 2026-12-25 — Log level: trace is no longer offered
 
 - At `trace`, headscale 0.29.4 writes the pre-auth key a device logs in with into its log in clear text (`hscontrol/auth.go`), so the journal and the container log would hold a credential after an ordinary login. Like the PaaS service (and the HA add-on in the same round), the settings page and `scripts/install.sh` now offer `debug`, `info`, `warn` and `error` only.
