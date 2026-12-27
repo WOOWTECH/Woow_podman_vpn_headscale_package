@@ -31,6 +31,16 @@ _ra_overlap() {
   [[ $1 == all || $3 == all || $1 == "$3" ]]
 }
 
+# _ra_domain_ok NAME: the PaaS rule for the ngrok domain (cloud_app_template.parse_domain, format "domain"), as
+# config/settings.json checks it: at least two DNS labels of 1-63 letters, digits or '-' (not starting or ending with
+# '-'), at most 253 characters, the last label not all digits (not an IPv4 address). Upper case is accepted.
+_ra_domain_ok() {
+  # The letters are listed: a range like A-Z also matches other letters (full-width ones) in a UTF-8 locale.
+  local an='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' label
+  label="[$an]([$an-]{0,61}[$an])?"
+  [[ ${#1} -le 253 && $1 =~ ^($label\.)+$label$ && ! ${1##*.} =~ ^[0123456789]+$ ]]
+}
+
 # _ra_host_of <url>: the hostname of an http(s) origin URL, lowercased and without the port
 _ra_host_of() {
   local rest=${1#*://}
@@ -85,6 +95,11 @@ refuses that: its own URL would resolve through MagicDNS. Pick an unrelated base
   if [[ $(ql_env_get HEADSCALE_NGROK_ENABLED false) == true ]]; then
     if [[ $ngrok_mode == http && -n $ngrok_domain ]]; then
       ql_assert_match HEADSCALE_NGROK_DOMAIN "$ngrok_domain" '[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?'
+      # The settings page refuses what the PaaS service settings refuse (a full domain name). A value stored before
+      # it did keeps installing as it did, with a warning, so an upgrade never fails on it.
+      _ra_domain_ok "$ngrok_domain" || ql_warn "HEADSCALE_NGROK_DOMAIN '$ngrok_domain' is not a full domain name (at
+least two DNS labels of 1-63 letters, digits or '-', not all digits at the end): ngrok will not serve it. Fix it on the
+settings page"
       [[ $url == "https://$ngrok_domain" ]] || ql_die "ngrok requires HEADSCALE_SERVER_URL=https://$ngrok_domain"
     elif [[ $ngrok_mode == tcp && -n $ngrok_domain ]]; then
       ql_warn "HEADSCALE_NGROK_DOMAIN is ignored in tcp mode"

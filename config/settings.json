@@ -142,10 +142,10 @@
     {
       "key": "ngrok_domain",
       "label": "ngrok 網域（選填）",
-      "description": "只填網域、不要加 https://，只在 http 模式使用；留空＝自動使用這個 ngrok 帳號的免費固定網域。填了網域時，「伺服器網址」必須在同一次儲存改成 https://<網域>，否則安裝程式會拒絕套用。請照抄 ngrok 後台 Domains 頁列出的網域；同一個網域同時只能給一台使用（ERR_NGROK_334），已給 Home Assistant 的 Headscale 附加元件等其他地方使用時，請改填另一個網域或改用另一個 ngrok 帳號。改網域＝所有裝置都要重新登入。",
+      "description": "只填完整網域（至少兩段，例如 xxx.ngrok-free.app）、不要加 https:// 或埠，只在 http 模式使用；留空＝自動使用這個 ngrok 帳號的免費固定網域。填了網域時，「伺服器網址」必須在同一次儲存改成 https://<網域>，否則安裝程式會拒絕套用。請照抄 ngrok 後台 Domains 頁列出的網域；同一個網域同時只能給一台使用（ERR_NGROK_334），已給 Home Assistant 的 Headscale 附加元件等其他地方使用時，請改填另一個網域或改用另一個 ngrok 帳號。改網域＝所有裝置都要重新登入。",
       "type": "text",
       "maxlength": 253,
-      "pattern": "[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?",
+      "pattern": "(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?",
       "placeholder": "xxx.ngrok-free.app",
       "default": "",
       "apply": "install",
