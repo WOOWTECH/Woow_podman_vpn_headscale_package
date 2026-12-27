@@ -432,6 +432,27 @@ esac
 '''
 
 
+# The ngrok domain follows the PaaS service settings (format "domain", cloud_app_template.parse_domain): at least two DNS
+# labels of 1-63 letters, digits or '-' (not starting or ending with '-'), at most 253 characters, the last label not
+# all digits; no scheme, port, path or blanks. PaaS also takes a trailing "." (and drops it); the page does not, because
+# the installer compares HEADSCALE_SERVER_URL with https://<domain> as typed.
+NGROK_DOMAIN_OK = ('hs.example.ngrok.app', 'xxx.ngrok-free.app', 'VPN.Example.NET', 'a.b', 'a1.b-2.c3', '1.2.3.a',
+                   ('a' * 63 + '.') * 3 + 'a' * 61)
+NGROK_DOMAIN_BAD = ('localhost', 'vpn', '1.2.3.4', 'a.b.1', 'a..b', '.a.b', 'a.b.', '-a.b', 'a-.b', 'a.-b', 'a_b.c',
+                    'a' * 64 + '.b', ('a' * 63 + '.') * 3 + 'a' * 62, 'https://x.ngrok.app', 'x.ngrok.app:443',
+                    'x.ngrok.app/', 'user@x.ngrok.app', '*.ngrok.app', 'x .ngrok.app', 'ｘ.ngrok.app')
+
+# The MagicDNS domain follows the rule shared with the HA add-on (cont-init, magic-dns-domain.sh) and the PaaS service
+# settings (checked when saved): at least two DNS labels of 1-63 letters, digits or '-' (not starting or ending with
+# '-'), at most 253 characters, the last label not all digits, no trailing dot; blanks around it are dropped, empty is
+# refused. The old page pattern also took labels longer than 63 characters and an all-digit last label ("10.0.0.1").
+MAGIC_DNS_DOMAIN_OK = ('ts.local', 'tailnet.internal', 'Corp.Example.COM', 'a.b', '1password.example', 'ts.10.example',
+                       'xn--fiqs8s.example', 'a' * 63 + '.example', ('a' * 63 + '.') * 3 + 'a' * 61)
+MAGIC_DNS_DOMAIN_BAD = ('local', 'ts', 'ts.local.', '.ts.local', 'x..y', '-x.y', 'x-.y', 'x_y.z', '10.0.0.1', 'ts.123',
+                        'https://ts.local', 'ts.local:443', '*.ts.local', 'ts local.x', 'bücher.example',
+                        'a' * 64 + '.example', ('a' * 63 + '.') * 3 + 'a' * 62)
+
+
 class HeadscaleRules(unittest.TestCase):
     """What scripts/install.sh and scripts/render-args.sh would refuse is refused before anything is stored."""
 
@@ -461,10 +482,16 @@ class HeadscaleRules(unittest.TestCase):
                     self.assertEqual(sorted(values), sorted(checks[env].split('|')), key)
             elif field['type'] == 'boolean':
                 self.assertTrue(installer.fullmatch('true') and installer.fullmatch('false'), key)
-            elif env == 'HEADSCALE_BASE_DOMAIN':  # the installer lowercases this one before its check
+            elif env == 'HEADSCALE_BASE_DOMAIN':  # the page is stricter (the shared rule); the installer lowercases
+                page = re.compile(field['pattern'])  # before its check and warns on the rest
+                for sample in MAGIC_DNS_DOMAIN_OK + MAGIC_DNS_DOMAIN_BAD:
+                    if page.fullmatch(sample):
+                        self.assertTrue(installer.fullmatch(sample.lower()), sample)
+            elif env == 'HEADSCALE_NGROK_DOMAIN':  # the page is stricter (the PaaS rule); the installer warns on the rest
                 page = re.compile(field['pattern'])
-                for sample in ('ts.local', 'Corp.Example.COM', 'a.b', 'local', '-x.y', 'x.', 'x..y', 'x_y.z'):
-                    self.assertEqual(bool(page.fullmatch(sample)), bool(installer.fullmatch(sample.lower())), sample)
+                for sample in NGROK_DOMAIN_OK + NGROK_DOMAIN_BAD:
+                    if page.fullmatch(sample):
+                        self.assertTrue(installer.fullmatch(sample), sample)
             else:
                 self.assertEqual(field['pattern'], checks[env], key)
             if 'default' in field and field['default'] != '':
@@ -484,6 +511,104 @@ class HeadscaleRules(unittest.TestCase):
             default = field['default']
             text = ('true' if default else 'false') if isinstance(default, bool) else str(default)
             self.assertEqual(env_value(example, field['env']), text, key)
+
+    def test_the_ngrok_domain_follows_the_paas_rule(self):
+        engine = load_engine()
+        field = next(f for f in engine.validate_manifest(json.loads(MANIFEST.read_text(encoding='utf-8')))['fields']
+                     if f['key'] == 'ngrok_domain')
+        self.assertEqual(field['default'], '')
+        for value in NGROK_DOMAIN_OK + ('', ' ', ' hs.example.ngrok.app '):
+            with self.subTest(value=value):
+                self.assertEqual(engine.normalize(field, value, reserved=frozenset(), outside=frozenset()),
+                                 value.strip())
+        for value in NGROK_DOMAIN_BAD:
+            with self.subTest(value=value):
+                with self.assertRaises(engine.Refusal):
+                    engine.normalize(field, value, reserved=frozenset(), outside=frozenset())
+        # scripts/render-args.sh applies the same rule to what is already stored (_ra_domain_ok) ...
+        probe = 'REPO=$1; shift; . "$REPO/scripts/render-args.sh"\nfor v in "$@"; do if _ra_domain_ok "$v"; ' \
+                'then echo "ok $v"; else echo "bad $v"; fi; done\n'
+        samples = [v for v in NGROK_DOMAIN_OK + NGROK_DOMAIN_BAD if ' ' not in v]
+        out = subprocess.run(['bash', '-c', probe, 'probe', str(REPO), *samples], capture_output=True, text=True,
+                             timeout=30, check=True).stdout.splitlines()
+        self.assertEqual(out, [('ok ' if v in NGROK_DOMAIN_OK else 'bad ') + v for v in samples])
+
+    def test_the_magic_dns_domain_follows_the_shared_rule(self):
+        engine = load_engine()
+        field = next(f for f in engine.validate_manifest(json.loads(MANIFEST.read_text(encoding='utf-8')))['fields']
+                     if f['key'] == 'magic_dns_base_domain')
+        self.assertEqual(field['default'], 'ts.local')
+        self.assertTrue(field['required'])
+        for value in MAGIC_DNS_DOMAIN_OK + (' ts.local ',):
+            with self.subTest(value=value):
+                self.assertEqual(engine.normalize(field, value, reserved=frozenset(), outside=frozenset()),
+                                 value.strip())
+        for value in MAGIC_DNS_DOMAIN_BAD + ('', '  '):
+            with self.subTest(value=value):
+                with self.assertRaises(engine.Refusal):
+                    engine.normalize(field, value, reserved=frozenset(), outside=frozenset())
+        # scripts/render-args.sh applies the same rule to what is already stored (_ra_domain_ok, on the lowercased value)
+        probe = 'REPO=$1; shift; . "$REPO/scripts/render-args.sh"\nfor v in "$@"; do if _ra_domain_ok "$v"; ' \
+                'then echo "ok $v"; else echo "bad $v"; fi; done\n'
+        samples = [v.lower() for v in MAGIC_DNS_DOMAIN_OK + MAGIC_DNS_DOMAIN_BAD if ' ' not in v and v.isascii()]
+        out = subprocess.run(['bash', '-c', probe, 'probe', str(REPO), *samples], capture_output=True, text=True,
+                             timeout=30, check=True).stdout.splitlines()
+        ok = {v.lower() for v in MAGIC_DNS_DOMAIN_OK}
+        self.assertEqual(out, [('ok ' if v in ok else 'bad ') + v for v in samples])
+
+    def test_a_stored_magic_dns_domain_the_page_now_refuses_still_installs(self):
+        # ... but only warns: a value stored before the page checked the shared rule never fails an install or upgrade.
+        box = Sandbox(self)
+        work = box.root / 'legacy-base'
+        work.mkdir()
+        example = (REPO / 'config/headscale.env.example').read_text(encoding='utf-8')
+        probe = ('set -euo pipefail\nREPO=$1\n. "$REPO/scripts/lib/quadlet-lib.sh"\n. "$REPO/scripts/render-args.sh"\n'
+                 'ql_env_load "$2"\nrender_args "$2"\nprintf "%s\\n" "${RENDER_ARGS[@]}"\n')
+        (work / 'probe.sh').write_text(probe, encoding='utf-8')
+        for domain, warned in (('ts.example.net', False), ('Ts.Local', False), ('10.0.0.1', True),
+                               ('a' * 64 + '.example', True)):
+            with self.subTest(domain=domain):
+                text = '\n'.join(f'HEADSCALE_BASE_DOMAIN={domain}' if line.startswith('HEADSCALE_BASE_DOMAIN=')
+                                 else line for line in example.splitlines()) + '\n'
+                (work / 'env').write_text(text, encoding='utf-8')
+                result = subprocess.run(['bash', str(work / 'probe.sh'), str(REPO), str(work / 'env')],
+                                        capture_output=True, text=True, timeout=30, env=box.env())
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual('breaks the MagicDNS domain rule' in result.stderr, warned, result.stderr)
+        # What the installer refused before (one label, '_', a trailing dot) it still refuses.
+        for domain in ('local', 'x_y.z', 'ts.local.'):
+            with self.subTest(domain=domain):
+                text = '\n'.join(f'HEADSCALE_BASE_DOMAIN={domain}' if line.startswith('HEADSCALE_BASE_DOMAIN=')
+                                 else line for line in example.splitlines()) + '\n'
+                (work / 'env').write_text(text, encoding='utf-8')
+                result = subprocess.run(['bash', str(work / 'probe.sh'), str(REPO), str(work / 'env')],
+                                        capture_output=True, text=True, timeout=30, env=box.env())
+                self.assertNotEqual(result.returncode, 0, domain)
+                self.assertIn('HEADSCALE_BASE_DOMAIN', result.stderr)
+
+    def test_a_stored_ngrok_domain_the_page_now_refuses_still_installs(self):
+        # ... but only warns: a value stored before the page checked the PaaS rule never fails an install or upgrade.
+        box = Sandbox(self)
+        work = box.root / 'legacy'
+        work.mkdir()
+        example = (REPO / 'config/headscale.env.example').read_text(encoding='utf-8')
+        probe = ('set -euo pipefail\nREPO=$1\n. "$REPO/scripts/lib/quadlet-lib.sh"\n. "$REPO/scripts/render-args.sh"\n'
+                 'ql_env_load "$2"\nrender_args "$2"\nprintf "%s\\n" "${RENDER_ARGS[@]}"\n')
+        (work / 'probe.sh').write_text(probe, encoding='utf-8')
+        for domain, warned in (('vpn.example.net', False), ('vpn', True), ('a.-b', True), ('1.2.3.4', True)):
+            with self.subTest(domain=domain):
+                text = example
+                for key, value in (('HEADSCALE_SERVER_URL', f'https://{domain}'), ('HEADSCALE_NGROK_ENABLED', 'true'),
+                                   ('HEADSCALE_NGROK_DOMAIN', domain)):
+                    text = '\n'.join(f'{key}={value}' if line.startswith(key + '=') else line
+                                     for line in text.splitlines()) + '\n'
+                (work / 'env').write_text(text, encoding='utf-8')
+                result = subprocess.run(['bash', str(work / 'probe.sh'), str(REPO), str(work / 'env')],
+                                        capture_output=True, text=True, timeout=30, env=box.env())
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f'HEADSCALE_NGROK_EXEC=http headscale-entrance:8081 --url https://{domain} --log stdout '
+                              '--inspect=false', result.stdout.splitlines())
+                self.assertEqual('is not a full domain name' in result.stderr, warned, result.stderr)
 
     def test_bad_values_are_refused_before_anything_is_stored(self):
         box = Sandbox(self)

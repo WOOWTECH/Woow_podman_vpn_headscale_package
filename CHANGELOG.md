@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — settings checks aligned with the PaaS
+
+- `ngrok_domain` uses the PaaS domain rule (at least two labels, each 1–63 characters, at most 253, the last label not all digits).
+- MagicDNS suffix (`HEADSCALE_BASE_DOMAIN`): the same rule plus the existing server-URL overlap check; the settings page refuses values that do not pass. Values the installer refused before are still refused; an installed value that only the newer rule refuses gives a warning and installs as before.
+
 ## 2026-12-27 — Settings engine 2.0.8: units are watched after a restart
 
 - Settings engine 2.0.8 (byte-identical to Woow_cockpit `app-settings/`, SHA-256 pinned by the tests): after a settings
