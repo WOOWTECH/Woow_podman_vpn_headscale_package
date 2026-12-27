@@ -31,9 +31,10 @@ _ra_overlap() {
   [[ $1 == all || $3 == all || $1 == "$3" ]]
 }
 
-# _ra_domain_ok NAME: the PaaS rule for the ngrok domain (cloud_app_template.parse_domain, format "domain"), as
-# config/settings.json checks it: at least two DNS labels of 1-63 letters, digits or '-' (not starting or ending with
-# '-'), at most 253 characters, the last label not all digits (not an IPv4 address). Upper case is accepted.
+# _ra_domain_ok NAME: the PaaS rule for the ngrok domain (cloud_app_template.parse_domain, format "domain") and the
+# shared MagicDNS domain rule, as config/settings.json checks them: at least two DNS labels of 1-63 letters, digits or
+# '-' (not starting or ending with '-'), at most 253 characters, the last label not all digits (not an IPv4 address).
+# Upper case is accepted.
 _ra_domain_ok() {
   # The letters are listed: a range like A-Z also matches other letters (full-width ones) in a UTF-8 locale.
   local an='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' label
@@ -70,6 +71,11 @@ WOOW_HEADSCALE_PORT, WOOW_HEADSCALE_METRICS_PORT and WOOW_HEADPLANE_PORT its own
   # A MagicDNS suffix: dotted DNS labels, at least one dot, no trailing dot.
   base=$(ql_env_get HEADSCALE_BASE_DOMAIN | tr '[:upper:]' '[:lower:]')
   ql_assert_match HEADSCALE_BASE_DOMAIN "$base" '[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+'
+  # The settings page refuses what the HA add-on and the PaaS service settings refuse (the shared MagicDNS rule: labels
+  # of at most 63 characters, the last label not all digits). A value stored before it did keeps installing as it did,
+  # with a warning, so an upgrade never fails on it.
+  _ra_domain_ok "$base" || ql_warn "HEADSCALE_BASE_DOMAIN '$base' breaks the MagicDNS domain rule (labels of 1-63
+letters, digits or '-', the last label not all digits). It is installed as before; change it on the settings page"
   # headscale refuses to start when its own hostname resolves inside the tailnet.
   host=$(_ra_host_of "$url")
   if [[ $host == "$base" || $host == *".$base" ]]; then
