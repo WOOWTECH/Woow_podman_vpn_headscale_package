@@ -35,7 +35,7 @@ MANIFEST = REPO / 'config/settings.json'
 # Woow_cockpit app-settings/VERSIONS: "2.0.8  <sha256>". Upgrading the engine = copy both files again and update
 # these two lines together.
 ENGINE_VERSION = '2.0.8'
-ENGINE_SHA256 = 'a5d934b949ca8d84c9e0505432fc815aba3e5bdd71a2852cb9dc7ac4fdaf5fe0'
+ENGINE_SHA256 = 'eedf65b0c7780d705c83f6e82c69f56951fe3caf6cc9ff4de63cdc309004e59f'
 STUB_SHA256 = '5c7bd0a37490c10aa7caccb4b031130f44470ad69c2fc964aa977aef7e020ee7'
 
 # ---- this package -------------------------------------------------------------------------------------------------
