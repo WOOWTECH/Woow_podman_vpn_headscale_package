@@ -63,6 +63,7 @@ printf '%s\n' "\$REPO" >"\$HOME/.config/headscale/package-dir"
 printf 'new unit\n' >"\$HOME/.config/containers/systemd/headscale.container"
 exit $install_rc
 STUB
+  # shellcheck disable=SC2016 # $1 is the stub's own argument, expanded when it runs
   printf '#!/usr/bin/env bash\n[[ ${1:-} == --quick ]] && exit 0\nexit %s\n' "$smoke_rc" >"$NEW/tests/smoke.sh"
   chmod +x "$NEW/scripts/install.sh" "$NEW/tests/smoke.sh"
   # the installed stack the upgrade starts from

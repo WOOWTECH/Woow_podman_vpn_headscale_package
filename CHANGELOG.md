@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — an upgrade rollback points the settings page back
+
+- `scripts/upgrade.sh`: when the install or smoke step fails and the units are rolled back, `~/.config/headscale/package-dir` is put back as well (or removed again when the previous install had none). Before, it stayed on the new checkout, so the Cockpit settings page ran the new settings engine against the old install until the previous checkout's `scripts/install.sh` was run again. New test: `tests/upgrade-rollback.sh` (stubbed podman/systemd, throwaway HOME), run by `repo-checks`.
+
 ## Unreleased — settings checks aligned with the PaaS
 
 - `ngrok_domain` uses the PaaS domain rule (at least two labels, each 1–63 characters, at most 253, the last label not all digits).
