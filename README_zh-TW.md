@@ -193,7 +193,8 @@ git pull && scripts/upgrade.sh
 ```
 
 備份 → 快照已安裝的 unit → `scripts/install.sh`（會在動到任何 unit **之前**先建置並拉取新的釘選
-映像）→ `tests/smoke.sh`。若安裝或煙霧測試失敗，會把快照的 unit 放回去，並以先前的映像重新啟動。
+映像）→ `tests/smoke.sh`。若安裝或煙霧測試失敗，會把快照的 unit 放回去，Cockpit 設定頁也改回指向先前的 checkout
+（`~/.config/headscale/package-dir`），並以先前的映像重新啟動。
 
 版本只釘選在這個倉庫裡 — `quadlet/*.container`、`Containerfile` 與 `scripts/common.sh` 必須一致，
 `tests/lint-repo.sh` 會在它們不一致時讓 CI 失敗。請注意 Headscale 啟動時會遷移 SQLite schema 而且

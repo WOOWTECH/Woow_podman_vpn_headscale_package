@@ -10,7 +10,9 @@
 #
 # Steps: backup -> snapshot the installed units -> scripts/install.sh (which builds and pulls
 # the new pinned images before it touches a unit) -> tests/smoke.sh. When install or smoke
-# fails, the saved units are put back and the stack is restarted on the previous images.
+# fails, the saved units are put back, the Cockpit settings page is pointed at the previous
+# checkout again (~/.config/headscale/package-dir, which install.sh rewrites early in its run) and
+# the stack is restarted on the previous images.
 #
 # Headscale migrates its SQLite schema on start and does not migrate back, so a rollback of
 # the units across a schema change is not enough by itself: restore the pre-upgrade archive
@@ -30,7 +32,7 @@ while (($#)); do
   case $1 in
     --no-backup) no_backup=1 ;;
     --rebuild) rebuild=(--rebuild) ;;
-    -h | --help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,19p' "$0"; exit 0 ;;
     *) ql_die "unknown option $1 (see --help)" ;;
   esac
   shift
@@ -46,6 +48,13 @@ if ((no_backup == 0)); then
   ql_info "pre-upgrade backup: $data"
 fi
 app_snapshot "$snap/units"
+# install.sh points the Cockpit settings page at this checkout before anything can fail; keep the
+# previous pointer so a rollback does not leave the page running this checkout's engine against the
+# previous install. No file = an install from before package-dir existed.
+pointer=$HOME/.config/$APP/package-dir
+if [[ -f $pointer ]]; then
+  cp -p -- "$pointer" "$snap/package-dir" || ql_die "cannot save $pointer; nothing was changed"
+fi
 podman inspect --format '{{.Name}} {{.ImageName}} {{.Image}}' headscale headplane >"$snap/images.txt" 2>/dev/null || true
 
 if "$REPO/scripts/install.sh" --accept-defaults --no-smoke "${rebuild[@]}" && "$REPO/tests/smoke.sh"; then
@@ -54,6 +63,12 @@ if "$REPO/scripts/install.sh" --accept-defaults --no-smoke "${rebuild[@]}" && "$
 fi
 
 ql_warn "upgrade failed; rolling back to the units saved in $snap/units"
+if [[ -f $snap/package-dir ]]; then
+  { cp -p -- "$snap/package-dir" "$pointer.tmp" && mv -f -- "$pointer.tmp" "$pointer"; } \
+    || ql_warn "cannot put $pointer back; run the previous checkout's scripts/install.sh to point the Cockpit settings page at it"
+else
+  rm -f -- "$pointer"
+fi
 app_snapshot_restore "$snap/units" \
   || ql_die "rollback failed: no usable snapshot. Inspect $snap and journalctl --user -u headscale.service"
 systemctl --user restart headscale.service headplane.service headscale-entrance.service || true

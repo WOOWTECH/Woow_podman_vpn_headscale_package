@@ -221,7 +221,8 @@ git pull && scripts/upgrade.sh
 
 Backup → snapshot the installed units → `scripts/install.sh` (which builds and pulls the new pinned
 images *before* touching a unit) → `tests/smoke.sh`. If install or smoke fails, the saved units are
-put back and the stack is restarted on the previous images.
+put back, the Cockpit settings page is pointed at the previous checkout again
+(`~/.config/headscale/package-dir`) and the stack is restarted on the previous images.
 
 Versions are pinned in this repository and nowhere else — `quadlet/*.container`, `Containerfile`
 and `scripts/common.sh` must agree, and `tests/lint-repo.sh` fails the build if they drift. Note
