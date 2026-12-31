@@ -7,6 +7,10 @@
 - Applying it: `scripts/install.sh` renders the new file and the changed `config.yaml` and restarts `headscale.service` once (a few seconds without the control plane). No image, unit, volume or secret changes.
 - Tests: `tests/dryrun.local.sh` checks the rendered `derp` section and the rendered map; `.github/workflows/headscale-dns-start.yml` installs the default branch on a throwaway runner, blocks DNS for the containers and shows the exit loop, then installs this version over it and shows `/health` within seconds with DNS still blocked and the same DERP regions and nodes as before. Its `derp-map-pinned` job reads the pinned file with headscale v0.29.4's own loader (`tests/derp-map/pinned_map_test.go`, yaml.v3 into `tailcfg.DERPMap`) and requires it to equal, every field, both the JSON it was written from (`tests/fixtures/derp-map-source.json`) and the live map.
 
+## Unreleased — an upgrade rollback points the settings page back
+
+- `scripts/upgrade.sh`: when the install or smoke step fails and the units are rolled back, `~/.config/headscale/package-dir` is put back as well (or removed again when the previous install had none). Before, it stayed on the new checkout, so the Cockpit settings page ran the new settings engine against the old install until the previous checkout's `scripts/install.sh` was run again. New test: `tests/upgrade-rollback.sh` (stubbed podman/systemd, throwaway HOME), run by `repo-checks`.
+
 ## Unreleased — settings checks aligned with the PaaS
 
 - `ngrok_domain` uses the PaaS domain rule (at least two labels, each 1–63 characters, at most 253, the last label not all digits).

@@ -34,5 +34,8 @@ jobs:
       - name: The readiness gate survives a host whose healthcheck timers never fire
         run: tests/health-gate.sh
 
+      - name: An upgrade rollback points the Cockpit settings page back at the previous checkout
+        run: tests/upgrade-rollback.sh
+
       - name: Cockpit settings page contract (engine 2.0.2 pin, manifest, get/apply/run with fake systemd and podman)
         run: python3 tests/test-app-settings.py
