@@ -268,6 +268,13 @@ checkout 的任何檔案都不可能進到映像層裡。
 
 Headplane 從 GHCR 拉取，同時以 tag **與** digest 釘選。全倉庫沒有使用任何浮動 tag（決策 D4）。
 
+DERP 中繼站清單是 Tailscale 的預設清單，固定一份放在 `config/templates/headscale/derp.yaml`，
+headscale 從 `/etc/headscale/derp.yaml`（`derp.paths`）讀取。headscale 0.29.4 啟動時會下載每個
+`derp.urls`，任何一個下載失敗就直接結束，所以用網址時，只要 DNS 或對外網路斷線，控制平面就一直
+起不來，要等網路恢復；改讀本機檔案就不需要網路。代價是清單只會隨這個檔案更新：發佈前用
+`scripts/derp-map-pin.py --fetch` 更新，`scripts/derp-map-pin.py --check` 會回報這份固定清單是否
+仍與線上清單相同。
+
 ## 安全性說明
 
 * 預設所有埠都發布在 `127.0.0.1`；管理介面與 metrics 端點應維持如此，透過代理或 SSH tunnel 存取。

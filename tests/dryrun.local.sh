@@ -60,6 +60,11 @@ if (render_cfg example "$REPO/config/headscale.env.example") >/dev/null 2>&1; th
   check "the MagicDNS base domain is rendered" grep -qx '  base_domain: ts.local' "$cfg/headscale/config.yaml"
   check "headscale listens on every address inside its own namespace" grep -qx 'listen_addr: "0.0.0.0:8080"' "$cfg/headscale/config.yaml"
   check "no token survives in the rendered headscale config" bash -c "! grep -q '@@' '$cfg/headscale/config.yaml'"
+  # headscale 0.29.4 exits at start when a derp.urls fetch fails (no DNS, no uplink).
+  check "the DERP map is read from the pinned local file, not fetched at start" bash -c \
+    "grep -qx '  urls: \[\]' '$cfg/headscale/config.yaml' && grep -qx '    - /etc/headscale/derp.yaml' '$cfg/headscale/config.yaml' && ! grep -q 'derpmap/default\$' '$cfg/headscale/config.yaml'"
+  check "the pinned DERP map is rendered next to config.yaml and has regions" bash -c \
+    "test -s '$cfg/headscale/derp.yaml' && cmp -s '$cfg/headscale/derp.yaml' '$REPO/config/templates/headscale/derp.yaml' && python3 '$REPO/scripts/derp-map-pin.py' --summary '$cfg/headscale/derp.yaml' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d) >= 10 and all(d.values())'"
   check "headplane reaches headscale by container name, not by a published port" \
     grep -qx '  url: "http://headscale:8080"' "$cfg/headplane/config.yaml"
   check "headplane reads both secrets from their mount paths" bash -c \

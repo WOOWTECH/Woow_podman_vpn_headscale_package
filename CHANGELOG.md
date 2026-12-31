@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — headscale starts without DNS
+
+- headscale 0.29.4 fetched Tailscale's DERP map from `https://controlplane.tailscale.com/derpmap/default` every time it started and exited when the fetch failed (`hscontrol/derp/derp.go` `GetDERPMap` returns the first URL error, `hscontrol/app.go` stops with "getting DERPMap"). A two-minute DNS or uplink outage at the moment headscale (re)started, for example right after a scheduled backup, therefore kept the control plane down for those two minutes while systemd restarted it every ten seconds. Existing client connections kept working; new logins and changes waited.
+- The map is now read from a pinned local copy, `config/templates/headscale/derp.yaml`, rendered next to `config.yaml` and listed in `derp.paths`; `derp.urls` is empty (headscale has no option to tolerate a failed URL fetch at start). The pinned copy is Tailscale's default map field for field, written by the new `scripts/derp-map-pin.py` (`--fetch` to refresh it before a release, `--check` to compare it with the live map).
+- Applying it: `scripts/install.sh` renders the new file and the changed `config.yaml` and restarts `headscale.service` once (a few seconds without the control plane). No image, unit, volume or secret changes.
+- Tests: `tests/dryrun.local.sh` checks the rendered `derp` section and the rendered map; `.github/workflows/headscale-dns-start.yml` installs the default branch on a throwaway runner, blocks DNS for the containers and shows the exit loop, then installs this version over it and shows `/health` within seconds with DNS still blocked and the same DERP regions and nodes as before.
+
 ## Unreleased — settings checks aligned with the PaaS
 
 - `ngrok_domain` uses the PaaS domain rule (at least two labels, each 1–63 characters, at most 253, the last label not all digits).
