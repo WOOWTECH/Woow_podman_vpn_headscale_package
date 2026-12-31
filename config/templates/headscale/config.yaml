@@ -30,11 +30,19 @@ database:
     write_ahead_log: true
     wal_autocheckpoint: 1000
 
+# The DERP relays are Tailscale's default map, read from a pinned local copy
+# (config/templates/headscale/derp.yaml, written by scripts/derp-map-pin.py), not fetched from
+# https://controlplane.tailscale.com/derpmap/default. headscale 0.29.4 fetches every derp.urls
+# entry at start and exits when one fails, so a DNS or uplink hiccup kept the control plane
+# down until the network came back. A path is read from disk and never needs the network.
+# The URL must stay out of urls: headscale has no "ignore a failed fetch" option.
 derp:
   server:
     enabled: false
-  urls:
-    - https://controlplane.tailscale.com/derpmap/default
+  urls: []
+  paths:
+    - /etc/headscale/derp.yaml
+  # Re-reads the file above; harmless, and a failed re-read only logs an error.
   auto_update_enabled: true
   update_frequency: 24h
 

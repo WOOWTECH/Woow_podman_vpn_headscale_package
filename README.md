@@ -308,6 +308,17 @@ none. The headscale binary itself is the unmodified upstream build. The build co
 Headplane is pulled from GHCR pinned by tag **and** digest. No floating tag is used anywhere
 (decision D4).
 
+The DERP relay map is Tailscale's default map, pinned in `config/templates/headscale/derp.yaml`
+and read from `/etc/headscale/derp.yaml` (`derp.paths`). headscale 0.29.4 fetches every
+`derp.urls` entry while it starts and exits when one fetch fails, so with the URL a DNS or
+uplink outage kept the control plane down until the network came back; the local file needs no
+network. The map therefore changes only with this file, so every release includes this step:
+run the `headscale-dns-start` workflow by hand (workflow_dispatch); its `derp-map-pinned` job
+fails when Tailscale's live map no longer equals the pinned copy, as read by headscale's own
+loader. If it fails, run `scripts/derp-map-pin.py --fetch` (it rewrites the pinned file and
+`tests/fixtures/derp-map-source.json`), commit both and run the workflow again.
+`scripts/derp-map-pin.py --check` gives the same answer locally.
+
 ## Security notes
 
 * Ports are published on `127.0.0.1` by default; the admin UI and the metrics endpoint should stay
