@@ -3,6 +3,9 @@
 
     scripts/derp-map-pin.py --from-json FILE [--out PATH]   write the pinned YAML from a saved JSON copy
     scripts/derp-map-pin.py --fetch [--out PATH]            fetch the live map, then write it
+                                                           (both also keep the source JSON in
+                                                           tests/fixtures/derp-map-source.json,
+                                                           or --source-out PATH)
     scripts/derp-map-pin.py --check [--pinned PATH]         compare the pinned copy with the live map
     scripts/derp-map-pin.py --summary PATH                  print the regions and nodes of a pinned file
 
@@ -30,6 +33,9 @@ from pathlib import Path
 URL = "https://controlplane.tailscale.com/derpmap/default"
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO / "config" / "templates" / "headscale" / "derp.yaml"
+# The JSON the pinned file was written from; CI decodes the pinned file with headscale's own
+# loader and compares it with this copy (tests/derp-map/pinned_map_test.go).
+DEFAULT_SOURCE_OUT = REPO / "tests" / "fixtures" / "derp-map-source.json"
 
 # JSON field names of tailcfg.DERPRegion and tailcfg.DERPNode (tailscale.com 1.10x) that the
 # default map uses or may use. An unknown field is refused rather than silently dropped.
@@ -160,6 +166,7 @@ def main() -> int:
     mode.add_argument("--summary", type=Path)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--pinned", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--source-out", type=Path, default=DEFAULT_SOURCE_OUT)
     parser.add_argument("--timeout", type=float, default=20.0)
     args = parser.parse_args()
 
@@ -193,6 +200,8 @@ def main() -> int:
         print("internal error: the written YAML does not read back as the source map", file=sys.stderr)
         return 2
     args.out.write_text(text)
+    if not (args.from_json and args.from_json.resolve() == args.source_out.resolve()):
+        args.source_out.write_bytes(raw)
     print(f"wrote {args.out.relative_to(REPO) if args.out.is_relative_to(REPO) else args.out}: "
           f"{text.count(chr(10))} lines, sha256 {hashlib.sha256(text.encode()).hexdigest()}")
     return 0
