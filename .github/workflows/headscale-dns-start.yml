@@ -75,17 +75,24 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           cat > "$RUNNER_TEMP/bin/dns-block" <<'EOF'
           #!/usr/bin/env bash
-          # dns-block on|off: drop every DNS query that leaves the rootless network namespace, so
-          # aardvark-dns (the resolver at the gateway of headscale-net) gets no upstream answer -
-          # the state the journal showed on 2026-12-31 ("lookup controlplane.tailscale.com on
-          # <gateway>:53: no such host / i/o timeout / server misbehaving").
-          set -euo pipefail
-          op=-I; [ "$1" = off ] && op=-D
-          for proto in udp tcp; do
-            podman unshare --rootless-netns iptables "$op" OUTPUT -p "$proto" --dport 53 -j DROP
-            podman unshare --rootless-netns ip6tables "$op" OUTPUT -p "$proto" --dport 53 -j DROP 2>/dev/null || true
+          # dns-block on|off: drop every DNS query that leaves the runner (anything to port 53 not
+          # on loopback) and flush systemd-resolved's cache. aardvark-dns, the resolver at the
+          # gateway of headscale-net, then gets no upstream answer - the state the journal showed
+          # on 2026-12-31 ("lookup controlplane.tailscale.com on <gateway>:53: no such host /
+          # i/o timeout / server misbehaving"). Host-level rules, because rules inside the rootless
+          # network namespace did not survive the container restart (seen in an earlier run).
+          set -uo pipefail
+          for cmd in iptables ip6tables; do
+            for proto in udp tcp; do
+              if [ "$1" = on ]; then
+                sudo "$cmd" -I OUTPUT ! -o lo -p "$proto" --dport 53 -j DROP
+              else
+                while sudo "$cmd" -D OUTPUT ! -o lo -p "$proto" --dport 53 -j DROP 2>/dev/null; do :; done
+              fi
+            done
           done
-          podman unshare --rootless-netns iptables -S OUTPUT | grep -c 'dport 53' || true
+          sudo resolvectl flush-caches 2>/dev/null || true
+          echo "dns-block $1: $(sudo iptables -S OUTPUT | grep -c 'dport 53') IPv4 rule(s)"
           EOF
           cat > "$RUNNER_TEMP/bin/dns-probe" <<'EOF'
           #!/usr/bin/env bash
@@ -121,28 +128,30 @@ jobs:
           since=$(date '+%Y-%m-%d %H:%M:%S')
           before=$(systemctl --user show -p NRestarts --value headscale.service)
           dns-block on
-          if dns-probe; then echo "the DNS block did not take effect"; dns-block off; exit 1; fi
+          trap 'dns-block off' EXIT
+          if dns-probe; then echo "the DNS block did not take effect"; exit 1; fi
           echo "probe during the block: DNS fails"
           systemctl --user restart headscale.service || true
           up=0
-          for i in $(seq 1 75); do
+          for i in $(seq 1 100); do
             if curl -fsS -m 2 "$HEALTH" >/dev/null 2>&1; then up=$i; break; fi
             sleep 1
           done
           after=$(systemctl --user show -p NRestarts --value headscale.service)
           journalctl --user -u headscale.service --since "$since" --no-pager -o short-iso > "$EVIDENCE/repro-base.journal.txt" || true
           exits=$(grep -c 'getting DERPMap' "$EVIDENCE/repro-base.journal.txt" || true)
+          dns-probe && blocked_at_end=false || blocked_at_end=true
           dns-block off
+          trap - EXIT
           t0=$(date +%s)
           for _ in $(seq 1 120); do curl -fsS -m 2 "$HEALTH" >/dev/null 2>&1 && break; sleep 1; done
           recovered=$(( $(date +%s) - t0 ))
           grep 'getting DERPMap' "$EVIDENCE/repro-base.journal.txt" | head -3 | cut -c1-260
-          jq -n --argjson up "$up" --argjson exits "$exits" --argjson restarts "$(( after - before ))" --argjson recovered "$recovered" \
-            '{variant: "default branch", dns: "down at start", health_seconds_during_block: (if $up == 0 then null else $up end), derpmap_exits: $exits, systemd_restarts: $restarts, seconds_to_health_after_dns_back: $recovered}' \
+          jq -n --argjson up "$up" --argjson exits "$exits" --argjson restarts "$(( after - before ))" --argjson recovered "$recovered" --argjson blocked "$blocked_at_end" \
+            '{variant: "default branch", dns: "down at start", health_seconds_during_block: (if $up == 0 then null else $up end), derpmap_exits: $exits, systemd_restarts: $restarts, dns_still_blocked_at_end: $blocked, seconds_to_health_after_dns_back: $recovered,
+              reproduced: ($up == 0 and $exits >= 2 and $blocked)}' \
             | tee "$EVIDENCE/result-base.json"
-          # The bug: no /health for 75 s, and at least two exits with the DERP map error.
-          test "$up" -eq 0
-          test "$exits" -ge 2
+          # Judged in the last step, so the fix is still exercised when this does not reproduce.
 
       - name: Install this branch over it (what an update does)
         run: |
@@ -171,7 +180,8 @@ jobs:
           set -euo pipefail
           since=$(date '+%Y-%m-%d %H:%M:%S')
           dns-block on
-          if dns-probe; then echo "the DNS block did not take effect"; dns-block off; exit 1; fi
+          trap 'dns-block off' EXIT
+          if dns-probe; then echo "the DNS block did not take effect"; exit 1; fi
           echo "probe during the block: DNS fails"
           t0=$(date +%s.%N)
           systemctl --user restart headscale.service
@@ -189,6 +199,7 @@ jobs:
           derp-json > "$EVIDENCE/derp-fix-dnsdown.json"
           regions=$(jq '.regions | length' "$EVIDENCE/derp-fix-dnsdown.json")
           dns-block off
+          trap - EXIT
           journalctl --user -u headscale.service --since "$since" --no-pager -o short-iso > "$EVIDENCE/fix-dnsdown.journal.txt" || true
           exits=$(grep -c 'getting DERPMap' "$EVIDENCE/fix-dnsdown.journal.txt" || true)
           jq -n --argjson up "$up" --arg secs "$secs" --argjson held "$held" --argjson restarts "$(( after - before ))" \
@@ -204,7 +215,13 @@ jobs:
           test "$regions" -ge 10
 
       - name: Post-update smoke test of the whole stack
-        run: fix/tests/smoke.sh 2>&1 | tee "$EVIDENCE/smoke-fix.log"
+        run: |
+          set -o pipefail
+          fix/tests/smoke.sh 2>&1 | tee "$EVIDENCE/smoke-fix.log"
+
+      - name: "Verdict: the default branch reproduced the exit loop"
+        run: |
+          jq -e '.reproduced == true' "$EVIDENCE/result-base.json"
 
       - name: Evidence checksums
         if: always()
